@@ -2735,12 +2735,18 @@ function refreshBot(state) {
 async function botAction(action) {
   document.getElementById("botStatus").textContent = "处理中…";
   try {
-    await fetch("/api/bot", {
+    const res = await fetch("/api/bot", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({action}),
     });
-  } catch (e) {}
+    const data = await res.json();
+    const box = document.getElementById("botStatus");
+    if (data.error) box.textContent = data.error;
+    else if (data.message) box.textContent = data.message;
+  } catch (e) {
+    document.getElementById("botStatus").textContent = "操作失败：" + e.message;
+  }
   setTimeout(() => refreshBot(), 2500);
   setTimeout(() => refreshBot(), 6000);
 }

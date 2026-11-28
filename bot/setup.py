@@ -802,15 +802,40 @@ def qq_action(root: Path, action: str) -> dict[str, Any]:
 def bot_action(root: Path, action: str) -> dict[str, Any]:
     if action not in ("start", "stop", "restart"):
         return {"ok": False, "error": "unknown action"}
+    if action == "stop":
+        try:
+            subprocess.Popen(
+                [sys.executable, str(root / "botctl.py"), "stop"],
+                cwd=str(root),
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+        return {"ok": True, "message": "正在停止"}
+    # 启动/重启：同步跑，拿到失败原因再回给看板
+    import importlib
+
     try:
-        subprocess.Popen(
-            [sys.executable, str(root / "botctl.py"), action],
-            cwd=str(root),
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
+        botctl = importlib.import_module("botctl")
+    except Exception as exc:
+        return {"ok": False, "error": f"读不到 botctl：{exc}"}
+    try:
+        if action == "restart":
+            botctl.stop()
+            code = botctl.start()
+        else:
+            code = botctl.start()
     except Exception as exc:
         return {"ok": False, "error": str(exc)}
-    return {"ok": True}
+    if code == 0:
+        return {"ok": True, "message": "已启动"}
+    if code == 2:
+        return {
+            "ok": False,
+            "error": "还没填 API Key：先到「2 API」填上 Key，保存后再回来启动。",
+        }
+    tail = "\n".join(botctl._tail(botctl.CONSOLE_LOG, 6))
+    return {"ok": False, "error": "启动失败：" + (tail or "控制台没有输出，看 data/bot.log")}
 
 
 def qr_path(root: Path) -> Path | None:
