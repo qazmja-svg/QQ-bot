@@ -264,6 +264,8 @@ EVENTS: list[dict[str, Any]] = [
 ]
 
 PLAN_KEY = "event_plan"
+LAST_KEY = "event_last_at"
+MIN_GAP_SECONDS = 25 * 60
 FIRED_KEY = "event_fired"
 
 
@@ -272,18 +274,12 @@ def _today() -> str:
 
 
 def plan_day(now: float | None = None) -> list[dict[str, Any]]:
-    """每天排 2~3 件，落在 09:00~22:00 之间。"""
+    """每小时一件，落在 09:00~22:00 之间。"""
     now = now or time.time()
     local = time.localtime(now)
-    count = random.choice((2, 2, 3))
     plan: list[dict[str, Any]] = []
-    used: set[int] = set()
-    for _ in range(count):
-        hour = random.randint(9, 21)
-        minute = random.randint(0, 59)
-        while hour * 60 + minute in used:
-            minute = (minute + 17) % 60
-        used.add(hour * 60 + minute)
+    for hour in range(9, 22):
+        minute = random.randint(0, 55)
         stamp = time.mktime(
             (
                 local.tm_year,

@@ -29,8 +29,22 @@ def _minutes(text: str) -> int:
     return hour * 60 + minute
 
 
+def free_text(root: Path, limit: int = 1600) -> str:
+    """用户自己写的世界观（data/world.md），一段话也行。"""
+    for name in ("world.md", "world.txt"):
+        path = root / "data" / name
+        try:
+            text = path.read_text(encoding="utf-8").strip()
+        except OSError:
+            continue
+        if text:
+            return text[:limit]
+    return ""
+
+
 class World:
     def __init__(self, path: Path) -> None:
+        self.path = Path(path)
         self.data = _load(path)
 
     @property
@@ -77,11 +91,17 @@ class World:
 
     def block(self, now: float | None = None) -> str:
         """给提示词用的一小段：现在在哪、在上什么课、周围有谁。"""
+        custom = free_text(self.path.parent.parent)
         info = self.current(now)
-        if not info:
+        if not info and not custom:
             return ""
+        lines: list[str] = []
+        if custom:
+            lines.append("\n【世界观（你自己写的）】\n" + custom + "\n")
+        if not info:
+            return "\n".join(lines) + "\n"
         school = self.data.get("school") or {}
-        lines = ["\n【你在哪】"]
+        lines.append("\n【你在哪】")
         head = f"- 今天是{info['weekday']}，现在 {info['clock']}。"
         if info["school_day"]:
             period = info.get("period")

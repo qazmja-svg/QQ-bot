@@ -126,6 +126,9 @@ async def tick(cfg: Config, store: Any, llm: Any, now: float | None = None) -> b
         place = f"现在{info.get('weekday')}，{info.get('clock')}。"
         if info.get("period"):
             place += f"{info['period'].get('name')}，{info.get('subject')}。"
+    custom = world.free_text(cfg.root)
+    if custom:
+        people = (people + "\n【玩家自己写的世界观】\n" + custom).strip()
     prompt = PROMPT.format(
         date=time.strftime("%Y-%m-%d", time.localtime(now)),
         clock=time.strftime("%H:%M", time.localtime(now)),

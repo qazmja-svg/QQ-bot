@@ -434,7 +434,10 @@ async def qq_mode(
                         for item in plan.get("items") or []
                         if not item.get("fired") and float(item.get("ts") or 0) <= now
                     ]
-                    if due:
+                    last_at = float(
+                        engine.store.get_kv(event_mod.LAST_KEY, "0") or 0
+                    )
+                    if due and now - last_at >= event_mod.MIN_GAP_SECONDS:
                         item = due[0]
                         event = event_mod.pick_event(engine.store)
                         text = event_mod.apply(engine.store, body, engine.persona, event)
@@ -442,6 +445,7 @@ async def qq_mode(
                         item["fired"] = True
                         event_mod.save_plan(engine.store, plan)
                         event_mod.mark_fired(engine.store, str(event["id"]))
+                        engine.store.set_kv(event_mod.LAST_KEY, str(now))
                         log.info("随机事件：%s", text)
             except Exception:
                 log.exception("随机事件出错")

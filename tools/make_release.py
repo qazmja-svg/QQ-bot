@@ -64,6 +64,7 @@ PATCHES = {
         ),
     ),
     "README.md": (
+        ("小满", "小满"),
         (r"C:\Users\user", r"C:\Users\<你的用户名>"),
         ("123456789", "123456789"),
         ("小明", "小明"),
@@ -121,51 +122,20 @@ def copy_tools() -> None:
 def seed_notes() -> int:
     target = OUT / "data"
     target.mkdir(parents=True, exist_ok=True)
-    for name in ("persona_presets.json", "seed_scenes.json", "world.json"):
+    for name, dst in (("persona_presets.json", "persona_presets.json"),):
         source = ROOT / "data" / name
         if source.exists():
-            shutil.copy2(source, target / name)
+            shutil.copy2(source, target / dst)
         else:
             print(f"提示：没有 {name}")
-    persona = ROOT / "data" / "persona.json"
-    if not persona.exists():
-        return 0
-    data = json.loads(persona.read_text(encoding="utf-8"))
-    import re
-
-    banned = re.compile(
-        r"直说|不饶|讨饶|回一句|说一句|接一句|顶一句|补一句|带一句|"
-        r"一句|话短|语气放平|说完就收|不辩解"
-    )
-    notes = [
-        str(item.get("text") or "").strip()
-        for item in data.get("style_notes") or []
-        if isinstance(item, dict)
-        and str(item.get("text") or "").strip()
-        and not banned.search(str(item.get("text") or ""))
-    ]
-    (target / "seed_style_notes.json").write_text(
-        json.dumps(
-            {
-                "version": 1,
-                "note": "首次启动时若人格还没有说话习惯，会从这里继承；删掉本文件就不继承。",
-                "notes": notes,
-            },
-            ensure_ascii=False,
-            indent=2,
-        ),
-        encoding="utf-8",
-    )
-    return len(notes)
+    # 不预置说话习惯：每个角色从零养成（想预置可自行放 data/seed_style_notes.json）
+    return 0
 
 
 def copy_docs() -> None:
     target = OUT / "docs"
     target.mkdir(parents=True, exist_ok=True)
-    mapping = {
-        "说人话.md": "说人话.md",
-        "小满-世界设定.md": "世界设定模板.md",
-    }
+    mapping = {"说人话.md": "说人话.md"}
     for src, dst in mapping.items():
         source = ROOT / "docs" / src
         if source.exists():
@@ -205,6 +175,23 @@ def main() -> int:
     copy_napcat_installer()
     patch_files()
     count = seed_notes()
+    readme = OUT / "README.md"
+    if readme.exists():
+        try:
+            text = readme.read_text(encoding="utf-8")
+            text += (
+                "\n\n## 世界观（可选）\n"
+                "在 `data/` 下新建 `world.md`，用你自己的话写这个世界：她住哪、读什么学校、"
+                "同学是谁、平时去哪。不用按格式，写一段就行。\n"
+                "写完之后：上课时间她会停掉自己的事，世界 KP 会按这套设定推进，随机事件也从这些人里出。\n"
+                "不写也能聊，只是没有“上学”和“外面的动静”。\n"
+                "\n## 说话习惯\n"
+                "发布包不自带任何预设说话习惯，每个角色从零养成。\n"
+                "方法见 `docs/说人话.md`；对话后在看板里点“像人 / 像AI”，会写进它自己的习惯库。\n"
+            )
+            readme.write_text(text, encoding="utf-8")
+        except OSError:
+            pass
     icon = ROOT / "data" / "zhu.ico"
     if icon.exists():
         shutil.copy2(icon, OUT / "zhu.ico")
