@@ -551,6 +551,12 @@ class ChatEngine:
                 return
         except Exception:
             log.debug("发最近写的东西失败", exc_info=True)
+        if str(msg.user_id) in self.cfg.qq.admins:
+            try:
+                if await self._admin_command(scope, str(msg.user_id), text):
+                    return
+            except Exception:
+                log.debug("执行管理员指令失败", exc_info=True)
 
         if self.learner is not None:
             try:
@@ -3250,6 +3256,110 @@ score 是 2 或 3 时，fix 给一句你会说的话：保留原来的逗人/装
         r"(你是(不是)?(AI|人工智能|机器人|程序|假的)|你是不是在骗我|"
         r"这是(设定|假的|演的吗?)?|别演了|我认真的|认真回答|说实话|别装了)"
     )
+
+    ADMIN_ACTIONS = (
+        (re.compile(r"(清零|重置).{0,4}(预算|token)"), "budget_reset"),
+        (re.compile(r"(看看|查).{0,4}预算|预算.{0,4}(多少|还剩)|还剩多少token", re.I), "budget"),
+        (re.compile(r"学说话|练说话|练练说话|逛.{0,3}评论区|看看别人怎么说"), "speech"),
+        (re.compile(r"整理.{0,4}记忆|睡一觉.{0,2}整理"), "consolidate"),
+        (re.compile(r"自审|看看自己.{0,3}(说|话)|查查.{0,3}AI腔", re.I), "audit"),
+        (re.compile(r"学.{0,3}收尾|学.{0,3}结束语"), "closers"),
+        (re.compile(r"去.{0,2}贴吧|贴吧.{0,2}回帖"), "tieba"),
+        (re.compile(r"调参|优化.{0,4}2048|练练.{0,3}2048"), "tuner"),
+        (re.compile(r"停止游戏|别玩了|游戏.{0,2}停"), "game_stop"),
+        (re.compile(r"去睡觉|睡吧|睡觉去"), "sleep"),
+        (re.compile(r"醒醒|别睡了|起来了"), "wake"),
+    )
+
+    async def _admin_command(self, scope: str, user_id: str, text: str) -> bool:
+        """主人用 QQ 直接指挥她做事。只认管理员。"""
+        import subprocess
+        import sys
+
+        action = ""
+        for pattern, name in self.ADMIN_ACTIONS:
+            if pattern.search(text or ""):
+                action = name
+                break
+        if not action:
+            return False
+
+        def run(*args: str) -> None:
+            subprocess.Popen(
+                [sys.executable, str(self.cfg.root / "botctl.py"), *args],
+                cwd=str(self.cfg.root),
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+
+        if action == "speech":
+            self.store.set_kv("speech_budget", "0")
+            self.store.set_kv("speech_start", "0")
+            try:
+                (self.cfg.root / "data" / "speech_marathon.flag").write_text(
+                    "1", encoding="utf-8"
+                )
+            except OSError:
+                pass
+            await self.deliver(scope, "行，我去逛会儿，学到的回来跟你说。", allow_followup=False)
+            return True
+        if action == "budget":
+            spent = int(
+                self.store.get_kv("life_tokens:" + time.strftime("%Y-%m-%d"), "0") or 0
+            )
+            await self.deliver(
+                scope,
+                f"今天用了 {spent}，额度 {self.cfg.life.daily_token_budget}。",
+                allow_followup=False,
+            )
+            return True
+        if action == "budget_reset":
+            self.store.set_kv("life_tokens:" + time.strftime("%Y-%m-%d"), "0")
+            await self.deliver(scope, "清零了，今天从 0 算。", allow_followup=False)
+            return True
+        if action == "sleep":
+            body = self._body()
+            body.tick()
+            body.data["asleep"] = True
+            body.data["sleep_start"] = time.time()
+            body.save()
+            await self.deliver(scope, "那我睡了。", allow_followup=False)
+            return True
+        if action == "wake":
+            body = self._body()
+            body.tick()
+            body.wake_by_call()
+            body.save()
+            await self.deliver(scope, "醒了。", allow_followup=False)
+            return True
+
+        mapping = {
+            "consolidate": ("consolidate",),
+            "audit": ("audit",),
+            "closers": ("closers",),
+            "tieba": ("tieba", "run", "--dry"),
+            "game_stop": ("game", "stop"),
+        }
+        if action == "tuner":
+            subprocess.Popen(
+                [sys.executable, "-m", "bot.tuner", "--minutes", "10", "--root", str(self.cfg.root)],
+                cwd=str(self.cfg.root),
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            await self.deliver(scope, "后台调着，跑完我看结果。", allow_followup=False)
+            return True
+        args = mapping.get(action)
+        if not args:
+            return False
+        run(*args)
+        ack = {
+            "consolidate": "行，我整理一下记忆。",
+            "audit": "好，我回看一下自己说过的话。",
+            "closers": "去学几句收尾。",
+            "tieba": "去翻两页，先不发。",
+            "game_stop": "行，这局停了。",
+        }.get(action, "去了。")
+        await self.deliver(scope, ack, allow_followup=False)
+        return True
 
     LOOK_RE = re.compile(
         r"^(看看|看一眼|发我|发我看看|发来|来一份|发一下|要看|看看呗|发过来)$"
