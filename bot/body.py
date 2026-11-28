@@ -53,6 +53,8 @@ ACTIONS: dict[str, tuple[str, dict[str, float]]] = {
     "叹气": (r"叹气|叹了口气", {"note": "叹了口气"}),
     "发呆": (r"发呆|愣神", {"note": "对着一个地方发了会儿呆"}),
     "跺脚": (r"跺脚|跺了两下", {"energy": 0.01, "note": "跺了两下脚，暖和点"}),
+    "磕到": (r"磕到桌角|撞到桌角|磕了一下|撞了一下", {"pain": 0.15, "pain_site": "手", "note": "磕了一下，疼得缩手"}),
+    "摸到": (r"摸了?摸?键盘|摸到键盘|碰到杯子|敲了敲桌子|摸到桌沿", {"note": "碰到东西，手底下是实的"}),
 }
 
 FOOD_RE = re.compile(
@@ -110,6 +112,7 @@ class Body:
             "first_at": float(data.get("first_at") or 0.0),
             "order": data.get("order") if isinstance(data.get("order"), dict) else {},
             "arrived": str(data.get("arrived") or ""),
+            "sit_hours": max(0.0, float(data.get("sit_hours") or 0.0)),
             "pain": _clamp(float(data.get("pain", 0.0))),
             "pain_site": str(data.get("pain_site") or ""),
             "pain_note": str(data.get("pain_note") or ""),
@@ -224,6 +227,11 @@ class Body:
             thirst = THIRST_RATE * (awake + slept * 0.3)
         self.data["hunger"] = _clamp(float(self.data["hunger"]) + hungry)
         self.data["thirst"] = _clamp(float(self.data["thirst"]) + thirst)
+        if not self.asleep and not self.data.get("nap_until"):
+            self.data["sit_hours"] = float(self.data.get("sit_hours") or 0.0) + hours
+            if float(self.data["sit_hours"]) >= 2.5:
+                self.data["sit_hours"] = 0.0
+                self.hurt("腰", max(0.12, float(self.data.get("pain") or 0)), "坐久了发酸", now)
         offline_gap = hours >= 10 / 60 and not self.asleep
         if not self.asleep and not offline_gap:
             if float(self.data["hunger"]) >= 0.85:
@@ -420,6 +428,8 @@ class Body:
         if now - last < 20 * 60:
             return False
         self.data[f"action_at:{key}"] = now
+        if key in ("走动", "躺下", "伸懒腰", "泡脚", "靠一会儿"):
+            self.data["sit_hours"] = 0.0
         effect = rule[1]
         if "energy" in effect:
             self.data["energy"] = _clamp(
@@ -429,6 +439,8 @@ class Body:
             self.data["pain"] = _clamp(
                 float(self.data["pain"]) + float(effect["pain"])
             )
+            if effect.get("pain_site"):
+                self.data["pain_site"] = str(effect["pain_site"])
             if float(self.data["pain"]) < 0.05:
                 self.data["pain"] = 0.0
                 self.data["pain_site"] = ""
@@ -618,7 +630,9 @@ class Body:
             f"（饿 {self.level('hunger')}/4，渴 {self.level('thirst')}/4，"
             f"累 {self.level('energy')}/4）",
             "- 你有手有脚：十根手指、指节、指甲都看得见，脚踩在地上。"
-            "冷热、酸、麻、疼都能感觉到；手能敲键盘、端杯子。",
+            "冷热、酸、麻、疼都能感觉到；手能敲键盘、端杯子。"
+            "抬手动一下会碰到东西：键盘、桌沿、杯子都在手底下，磕到会疼。"
+            "这些不用每次都说，被问起或者正好碰到才提。",
         ]
         lines.extend(f"- {item}" for item in self.feelings())
         pain = float(self.data.get("pain") or 0)
