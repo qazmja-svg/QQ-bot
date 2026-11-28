@@ -142,16 +142,6 @@ def copy_docs() -> None:
             shutil.copy2(source, target / dst)
 
 
-def copy_napcat_installer() -> None:
-    source = ROOT / "NapCat" / "NapCat.Shell.Windows.OneKey.zip"
-    if not source.exists():
-        print("提示：没有 NapCat 一键包，发布包里不会带自动安装")
-        return
-    target = OUT / "NapCat"
-    target.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(source, target / source.name)
-
-
 def patch_files() -> None:
     for name, rules in PATCHES.items():
         path = OUT / name
@@ -172,7 +162,6 @@ def main() -> int:
     copy_bot()
     copy_tools()
     copy_docs()
-    copy_napcat_installer()
     patch_files()
     count = seed_notes()
     readme = OUT / "README.md"
