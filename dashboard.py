@@ -767,6 +767,54 @@ def _port_open(port: int, host: str = "127.0.0.1", timeout: float = 0.5) -> bool
         return False
 
 
+def _save_budget(payload: dict[str, Any]) -> dict[str, Any]:
+    import re
+
+    from bot.memory import MemoryStore
+
+    cfg_root = ROOT
+    from bot.config import load_config
+
+    cfg = load_config()
+    store = MemoryStore(cfg.db_path, cfg.memory.half_life_hours)
+    try:
+        if payload.get("reset"):
+            store.set_kv("life_tokens:" + time.strftime("%Y-%m-%d"), "0")
+            return {"ok": True, "reset": True}
+        budget = int(payload.get("budget") or 0)
+        if budget < 1000:
+            return {"ok": False, "error": "预算至少 1000"}
+        path = cfg_root / "config.toml"
+        text = path.read_text(encoding="utf-8")
+        pattern = re.compile(r"(^\[life\]\s*$)(.*?)(?=^\[|\Z)", re.S | re.M)
+        match = pattern.search(text)
+        if not match:
+            return {"ok": False, "error": "config.toml 里没有 [life]"}
+        block = match.group(2)
+        if re.search(r"^daily_token_budget\s*=", block, re.M):
+            new_block = re.sub(
+                r"^daily_token_budget\s*=\s*\d+",
+                f"daily_token_budget = {budget}",
+                block,
+                count=1,
+                flags=re.M,
+            )
+        else:
+            new_block = "\ndaily_token_budget = " + str(budget) + block
+        text = text[: match.start(2)] + new_block + text[match.end(2):]
+        path.write_text(text, encoding="utf-8")
+        import subprocess
+
+        subprocess.Popen(
+            [sys.executable, str(ROOT / "botctl.py"), "restart"],
+            cwd=str(ROOT),
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        return {"ok": True, "budget": budget}
+    finally:
+        store.close()
+
+
 def build_world() -> dict[str, Any]:
     from bot import keeper
     from bot.config import load_config
@@ -1891,6 +1939,18 @@ body.appmode main{padding-bottom:18px}
       <div class="msg">关掉就不跑：不进提示词、不排日程、不自己发消息。改完点「保存功能开关」。</div>
       <button class="btn" id="featureSave" style="margin-top:6px">保存功能开关</button>
 
+      <h4 style="margin-top:14px">自主活动预算</h4>
+      <div class="inline" style="gap:10px;flex-wrap:wrap">
+        <span class="msg" id="budgetStatus">读取中…</span>
+      </div>
+      <div class="inline" style="gap:8px;flex-wrap:wrap;margin-top:6px">
+        <input id="budgetInput" type="number" min="1000" step="10000" style="width:150px"
+               placeholder="每天 token 数">
+        <button class="btn" id="budgetSave">保存预算</button>
+        <button class="btn" id="budgetReset">清零今天</button>
+      </div>
+      <div class="msg">只算她给自己安排的事；聊天、回复、主动消息不算。改完立刻生效。</div>
+
       <h4 style="margin-top:14px">B 站登录</h4>
       <div class="inline" style="gap:10px;flex-wrap:wrap">
         <span class="msg" id="biliStatus">检查中…</span>
@@ -2390,7 +2450,7 @@ function wizGo(step) {
   });
   document.getElementById("wizPrev").disabled = step === pages[0];
   document.getElementById("wizNext").disabled = step === pages[pages.length - 1];
-  if (step === "run") { refreshBili(); refreshFeatures(); }
+  if (step === "run") { refreshBili(); refreshFeatures(); refreshBudget(); }
   setupModal.querySelector(".sheet").scrollTop = 0;
   setupModal.scrollTop = 0;
 }
@@ -2694,6 +2754,39 @@ async function saveFeatures() {
   setTimeout(refreshFeatures, 1500);
 }
 
+function refreshBudget() {
+  fetch("/api/budget", {cache: "no-store"}).then(r => r.json()).then(d => {
+    const box = document.getElementById("budgetStatus");
+    if (!box) return;
+    box.textContent = `今天已用 ${Number(d.spent || 0).toLocaleString()} / ${Number(d.budget || 0).toLocaleString()}`;
+    const input = document.getElementById("budgetInput");
+    if (input && !input.value) input.value = d.budget || "";
+  }).catch(() => {});
+}
+
+async function saveBudget(reset) {
+  const box = document.getElementById("setupResult");
+  const payload = {};
+  if (reset) {
+    payload.reset = true;
+  } else {
+    const value = Number(document.getElementById("budgetInput").value || 0);
+    if (!value || value < 1000) { box.textContent = "预算至少 1000"; return; }
+    payload.budget = value;
+  }
+  try {
+    const res = await fetch("/api/budget", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    box.textContent = data.ok ? (reset ? "今天的用量已清零" : "预算已保存") : (data.error || "保存失败");
+  } catch (e) {
+    box.textContent = "保存失败：" + e.message;
+  }
+  setTimeout(refreshBudget, 800);
+}
+
 function refreshBili() {
   const box = document.getElementById("biliStatus");
   if (!box) return;
@@ -2831,6 +2924,8 @@ document.getElementById("botStart").addEventListener("click", () => botAction("s
 document.getElementById("botStop").addEventListener("click", () => botAction("stop"));
 document.getElementById("biliLogin").addEventListener("click", biliLogin);
 document.getElementById("featureSave").addEventListener("click", saveFeatures);
+document.getElementById("budgetSave").addEventListener("click", () => saveBudget(false));
+document.getElementById("budgetReset").addEventListener("click", () => saveBudget(true));
 document.getElementById("makeShortcut").addEventListener("click", async () => {
   const box = document.getElementById("setupResult");
   box.textContent = "正在创建…";
@@ -3149,6 +3244,30 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:
                 payload = json.dumps({"error": str(exc)}, ensure_ascii=False).encode("utf-8")
                 self._send(500, "application/json; charset=utf-8", payload)
+        elif path == "/api/budget":
+            try:
+                from bot.config import load_config
+                from bot.memory import MemoryStore
+
+                cfg = load_config()
+                store = MemoryStore(cfg.db_path, cfg.memory.half_life_hours)
+                try:
+                    spent = int(
+                        store.get_kv(
+                            "life_tokens:" + time.strftime("%Y-%m-%d"), "0"
+                        )
+                        or 0
+                    )
+                finally:
+                    store.close()
+                payload = json.dumps(
+                    {"spent": spent, "budget": cfg.life.daily_token_budget},
+                    ensure_ascii=False,
+                ).encode("utf-8")
+                self._send(200, "application/json; charset=utf-8", payload)
+            except Exception as exc:
+                payload = json.dumps({"error": str(exc)}, ensure_ascii=False).encode("utf-8")
+                self._send(500, "application/json; charset=utf-8", payload)
         elif path == "/api/features":
             try:
                 from bot.config import load_config
@@ -3254,6 +3373,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/napcat/install",
             "/api/bili",
             "/api/features",
+            "/api/budget",
         ):
             self._send(404, "text/plain; charset=utf-8", b"not found")
             return
@@ -3369,6 +3489,12 @@ class Handler(BaseHTTPRequestHandler):
             from bot.setup import bot_action
 
             result = bot_action(ROOT, str(payload.get("action") or ""))
+            body = json.dumps(result, ensure_ascii=False).encode("utf-8")
+            self._send(200, "application/json; charset=utf-8", body)
+            return
+
+        if path == "/api/budget":
+            result = _save_budget(payload)
             body = json.dumps(result, ensure_ascii=False).encode("utf-8")
             self._send(200, "application/json; charset=utf-8", body)
             return
