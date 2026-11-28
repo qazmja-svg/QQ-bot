@@ -329,6 +329,11 @@ def draft_persona(
         data = asyncio.run(_run())
     except LLMError as exc:
         return {"ok": False, "error": str(exc)}
+    except FileNotFoundError:
+        return {
+            "ok": False,
+            "error": "程序目录缺 data 文件夹：在 AI BOT.exe 旁边新建一个空的 data 文件夹再试。",
+        }
     except Exception as exc:
         return {"ok": False, "error": f"{exc.__class__.__name__}: {exc}"}
 

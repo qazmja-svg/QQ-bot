@@ -3646,6 +3646,7 @@ def _set_window_icon(title: str, icon: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    (ROOT / "data").mkdir(parents=True, exist_ok=True)
     parser = argparse.ArgumentParser(description="AI BOT 本地看板")
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--open", action="store_true", help="启动后打开浏览器")
