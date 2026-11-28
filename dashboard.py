@@ -885,6 +885,7 @@ FEATURE_SECTIONS = {
     "life": "life",
     "video": "video",
     "game": "game",
+    "learning": "learning",
 }
 
 
@@ -998,6 +999,13 @@ def build_state() -> dict[str, Any]:
                 "valence": round(float(persona.mood["valence"]), 2),
                 "irritation": round(float(persona.mood["irritation"]), 2),
                 "energy": round(float(persona.mood["energy"]), 2),
+            }
+            state["learning"] = {
+                "style_count": len(persona.style_notes),
+                "style_recent": [
+                    str(item.get("text") or "")
+                    for item in persona.style_notes[-3:]
+                ],
             }
             state["traits"] = [
                 {
@@ -1609,6 +1617,12 @@ body.appmode main{padding-bottom:18px}
         <div class="meta" id="bodyMeta"></div>
       </article>
       <article class="card">
+        <h2>学习</h2>
+        <div class="big" id="learnBig">…</div>
+        <div class="meta" id="learnMeta"></div>
+        <div class="list" id="learnRecent"></div>
+      </article>
+      <article class="card">
         <h2>今天</h2>
         <div class="big" id="todayBig">…</div>
         <div class="meta" id="todayMeta"></div>
@@ -2027,6 +2041,17 @@ function render(s){
   document.getElementById("moodBars").innerHTML = mood.map(([n,v,t,c]) =>
     `<div class="brow"><span>${n}</span><div class="bar"><i class="${c}" style="width:${pct(v)}%"></i></div><b>${t}</b></div>`
   ).join("");
+
+  const learn = s.learning || {};
+  const learnBig = document.getElementById("learnBig");
+  if (learnBig) {
+    learnBig.textContent = `习惯 ${learn.style_count || 0} 条`;
+    document.getElementById("learnMeta").textContent =
+      `技能 ${(s.skills || []).length} · 知识卡 ${(s.knowledge || []).length}`;
+    document.getElementById("learnRecent").innerHTML =
+      (learn.style_recent || []).map(t => `<div class="row-item">${esc(t)}</div>`).join("")
+      || `<div class="empty">还没有学到新的说话习惯</div>`;
+  }
 
   const bodyState = s.body || {};
   const bodyLabel = document.getElementById("bodyLabel");
@@ -2723,6 +2748,7 @@ const FEATURES = [
   ["life", "自己的生活日程"],
   ["video", "看视频"],
   ["game", "玩 2048"],
+  ["learning", "学习（记忆整理与说话习惯）"],
 ];
 
 function refreshFeatures() {
@@ -3280,6 +3306,7 @@ class Handler(BaseHTTPRequestHandler):
                         "life": cfg.life.enabled,
                         "video": cfg.video.enabled,
                         "game": cfg.game.enabled,
+                        "learning": cfg.learning.enabled,
                     },
                     ensure_ascii=False,
                 ).encode("utf-8")

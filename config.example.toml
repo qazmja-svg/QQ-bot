@@ -113,8 +113,8 @@ split_replies = true
 auto_split_sentences = true
 segment_chars = 500
 max_segments = 6
-ignore_users = []             # 比如 [123456789]，谁都不理
-bot_users = []                # 别的机器人 QQ，只在被点名时回，不跟它来回聊
+ignore_users = []
+bot_users = []      # 别的机器人 QQ，只在被点名时回，不跟它来回聊             # 比如 [123456789]，谁都不理
 admins = []                   # 管理员 QQ 号（预留）
 
 # ============================================================
@@ -164,6 +164,7 @@ half_life_hours = 240         # 记忆的“新鲜度”半衰期
 #  自主学习
 # ============================================================
 [learning]
+enabled = true                  # 学习：记忆整理、说话习惯、独处想事情
 reflect_every_messages = 8    # 每聊多少条就整理一次记忆
 reflect_idle_minutes = 20     # 聊天冷下来多久后补一次整理
 max_trait_delta = 0.04        # 单次反思最多能让性格变化多少

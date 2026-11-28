@@ -298,6 +298,7 @@ class MemoryConfig:
 
 @dataclass
 class LearningConfig:
+    enabled: bool = True
     reflect_every_messages: int = 8
     reflect_idle_minutes: int = 20
     max_trait_delta: float = 0.04
@@ -315,6 +316,7 @@ class LearningConfig:
             topics = list(DEFAULT_TOPICS)
         topics = [str(t).strip() for t in topics if str(t).strip()]
         return cls(
+            enabled=_bool(d.get("enabled"), True),
             reflect_every_messages=_int(d.get("reflect_every_messages"), 8, 2, 200),
             reflect_idle_minutes=_int(d.get("reflect_idle_minutes"), 20, 1, 1440),
             max_trait_delta=_float(d.get("max_trait_delta"), 0.04, 0.001, 0.15),

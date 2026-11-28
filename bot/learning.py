@@ -586,6 +586,9 @@ class Learner:
                     log.exception("反思 %s 失败", scope)
 
     async def run_scheduler(self) -> None:
+        if not getattr(self.cfg.learning, "enabled", True):
+            log.info("学习模块已关闭")
+            return
         log.info(
             "学习调度已启动：每 %d 条消息整理一次，每 %d 分钟独处想事情",
             self.cfg.learning.reflect_every_messages,
