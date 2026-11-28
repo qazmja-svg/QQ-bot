@@ -1421,6 +1421,7 @@ main{display:flex;flex-direction:column;gap:14px;min-width:0}
 .cards::-webkit-scrollbar{width:6px}
 .cards::-webkit-scrollbar-thumb{background:#D3D6DA;border-radius:3px}
 .row{align-items:stretch}
+.view[data-view="overview"] .row{align-items:start}
 .cards.wide{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
 .mcard{background:var(--bg);border:1px solid var(--line);border-radius:10px;
   padding:12px 14px;display:flex;flex-direction:column;gap:7px;min-width:0}
@@ -1616,6 +1617,8 @@ body.appmode main{padding-bottom:18px}
         <div class="bars" id="bodyBars"></div>
         <div class="meta" id="bodyMeta"></div>
       </article>
+    </section>
+    <section class="row two">
       <article class="card">
         <h2>学习</h2>
         <div class="big" id="learnBig">…</div>
