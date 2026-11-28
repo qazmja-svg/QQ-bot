@@ -1,0 +1,244 @@
+# ============================================================
+#  DeepSeek 设置
+# ============================================================
+[deepseek]
+provider = "deepseek"         # deepseek/moonshot/zhipu/qwen/anthropic/openrouter/siliconflow/custom
+api_style = "openai"          # openai 兼容接口；anthropic 是 Claude 原生接口
+api_key = ""                  # 必填；也可以设环境变量 DEEPSEEK_API_KEY
+base_url = "https://api.deepseek.com"
+model = "deepseek-chat"       # 换厂商时在设置面板里选，会带出常用模型
+reflection_model = ""         # 整理记忆用；留空则跟 model 一致，想更深可填 deepseek-reasoner
+temperature = 1.15            # 越高越不稳定、越有脾气
+max_tokens = 1400
+timeout = 90
+max_concurrency = 3           # 同时最多几个请求
+requests_per_minute = 30      # 本地限速，防止把额度打穿
+
+# ============================================================
+#  浏览器（可选）
+# ============================================================
+[browser]
+enabled = true
+headless = true
+channel = "msedge"
+allowed_users = []            # 留空则用 [qq] admins
+allow_groups = false
+max_steps = 5
+timeout = 25
+max_text_chars = 3500
+search_url = "https://www.bing.com/search?q={query}"
+allow_private_hosts = false
+user_data_dir = "data/browser_profile"
+
+# ============================================================
+#  看视频（可选）
+# ============================================================
+[video]
+enabled = true
+interval_seconds = 5
+max_frames = 72
+frames_per_grid = 6
+frame_width = 480
+start_margin = 0.03
+end_margin = 0.02
+max_duration_minutes = 240
+vision_max_tokens = 1400
+description_chars = 600
+
+# ============================================================
+#  图片识别（可选）
+# ============================================================
+[vision]
+enabled = true
+model = "deepseek-flash"
+max_tokens = 1200
+timeout = 90
+max_image_mb = 8
+max_images_per_message = 2
+# base_url = ""
+# api_key = ""
+
+# ============================================================
+#  截图（可选，只给主人私聊用）
+# ============================================================
+[screenshot]
+enabled = true
+keep_files = 30
+
+# ============================================================
+#  自己玩网页解谜/ARG（可选）
+# ============================================================
+[body]
+enabled = true
+
+[world]
+enabled = true
+
+[game]
+enabled = true
+url = "https://miyeji.cn/games/yi-he-wang-shi"
+title = "沂河往事"
+max_turns = 300
+max_minutes = 240
+report_min_minutes = 10
+session_token_budget = 80000
+stuck_turns_min = 18
+stuck_turns_max = 32
+
+# ============================================================
+#  QQ / OneBot v11
+# ============================================================
+[qq]
+mode = "forward"              # forward: 连 NapCat 的 WS 服务；reverse: 让 NapCat 连过来
+ws_url = "ws://127.0.0.1:3001"    # forward 模式用
+listen_host = "127.0.0.1"         # reverse 模式用
+listen_port = 3002
+access_token = ""             # 和 NapCat 里填的一致
+self_id = 0                   # 机器人 QQ 号，留 0 则启动后自动获取
+group_mode = "mention"        # off | mention | relevant | chance | always
+chime_chance = 0.08
+group_interest_chance = 0.85
+group_cooldown_seconds = 15
+group_max_replies = 8
+group_reply_window_seconds = 600
+group_thread_limit = 6
+group_thread_window_seconds = 180
+group_thread_reply_window_seconds = 180
+group_continue_chance = 0.8
+group_pause_seconds = 120
+debounce_ms = 900
+group_debounce_ms = 2200             # 连续几条消息合并后再回
+typing_delay_ms = 450         # 每段回复之间停顿，像真人打字
+split_replies = true
+auto_split_sentences = true
+segment_chars = 500
+max_segments = 6
+ignore_users = []             # 比如 [123456789]，谁都不理
+bot_users = []                # 别的机器人 QQ，只在被点名时回，不跟它来回聊
+admins = []                   # 管理员 QQ 号（预留）
+
+# ============================================================
+#  人格设定（初始值，之后会被经历改写）
+# ============================================================
+[persona]
+name = "小满"
+gender = "女"
+age = "二十出头"
+identity = "在网上混了很久、嘴硬心软的普通人。喜欢看杂书、打游戏、半夜瞎想，讨厌被人当工具使唤，也不爱说场面话。"
+self_narrative = ""           # 留空即可，机器人会在反思中自己写
+style_notes = [               # 初始说话习惯（之后会被反思增删）
+  # "被夸时会先损对方一句",
+  # "懒得解释的时候只回两个字",
+]
+quirks = []                   # 小毛病，例如 ["半夜容易饿", "讨厌被叫全名"]
+interests = ["游戏", "动画", "代码", "独立作品"]  # 聊到这些会更愿意多说
+
+# 想加新的性格维度：在 [persona.traits] 里照样写一行（0~1），
+# 再在 [persona.trait_labels] 给它一个中文名。加了之后会进提示词、看板、人设卡。
+[persona.traits]
+warmth = 0.55                 # 温度：越高越会关心人
+snark = 0.62                  # 毒舌：爱损人、阴阳怪气
+curiosity = 0.72              # 好奇：爱追问、胡思乱想
+patience = 0.45               # 耐心：越低越容易不耐烦
+pride = 0.60                  # 自尊：被质疑会顶嘴
+playfulness = 0.65            # 玩心：爱接梗
+directness = 0.70             # 直率：不绕弯子
+moodiness = 0.55              # 情绪化：起伏大
+mischief = 0.60               # 小坏：爱逗人、看人着急
+
+[persona.mood]
+valence = 0.10                # -1 很丧 ~ 1 很开心
+irritation = 0.08             # 0 平静 ~ 1 快炸了
+energy = 0.55                 # 0 没精神 ~ 1 精神抖擞
+
+# ============================================================
+#  记忆
+# ============================================================
+[memory]
+db_path = "data/bot.db"
+max_context_memories = 8      # 每次回复最多带几条回忆
+recent_turns = 16             # 上下文里带多少条最近聊天
+half_life_hours = 240         # 记忆的“新鲜度”半衰期
+
+# ============================================================
+#  自主学习
+# ============================================================
+[learning]
+reflect_every_messages = 8    # 每聊多少条就整理一次记忆
+reflect_idle_minutes = 20     # 聊天冷下来多久后补一次整理
+max_trait_delta = 0.04        # 单次反思最多能让性格变化多少
+thought_interval_minutes = 90 # 多久自己“想点事”
+max_thoughts_per_day = 8
+quiet_hours = "02:00-08:00"   # 这段时间不自己胡思乱想
+feedback_min = 3              # 攒够几条新差评就归纳一次说话习惯
+feedback_minutes = 10         # 两次归纳之间至少隔几分钟
+curiosity_topics = [
+  "人为什么要在深夜想一些白天不会想的事",
+  "一部老电影里某个说不清好坏的镜头",
+  "如果不用工作，自己会把时间浪费在哪",
+  "最近网上吵得最凶的那件事，到底谁有道理",
+  "某个朋友的坏习惯，其实自己也有",
+  "城市里那些没人注意的角落",
+  "音乐为什么会把人拽回某个具体的下午",
+  "关于“长大”这件事，自己到底接受了多少",
+  "人与人之间最舒服的距离",
+  "自己身上最不想承认的一点",
+]
+
+# ============================================================
+#  QQ 空间与头像（可选）
+# ============================================================
+[social]
+enabled = true
+auto_qzone = true
+qzone_daily_limit = 1
+qzone_chance = 0.6
+qzone_ugc_right = 4
+qzone_min_chars = 15
+qzone_image = true
+qzone_image_query = "二次元 治愈 插画"
+auto_avatar = false
+avatar_search = true
+avatar_query = "二次元 少女 头像 插画"
+avatar_vision_check = true
+avatar_dir = "data/social/avatars"
+avatar_interval_days = 3
+quiet_hours = "00:30-08:00"
+
+# ============================================================
+#  自己的日程（可选）
+# ============================================================
+[life]
+enabled = true
+daily_token_budget = 20000
+plan_time = "08:30"
+max_activities = 4
+catch_up_minutes = 120
+quiet_hours = "00:30-08:00"
+allow_video = false
+video_urls = []
+
+# ============================================================
+#  百度贴吧（可选）
+# ============================================================
+[tieba]
+enabled = false
+forums = ["网络游戏"]
+daily_limit = 3
+reply_max_chars = 80
+dry_run = false
+
+# ============================================================
+#  主动发消息
+# ============================================================
+[proactive]
+enabled = true
+target_affinity = 0.45
+active_days = 30
+daily_limit = 5
+base_interval_minutes = 300
+min_interval_minutes = 120
+max_interval_minutes = 480
+followup_chance = 0.35
+followup_window_minutes = 15
+quiet_hours = "01:00-08:00"

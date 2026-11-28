@@ -1,0 +1,38 @@
+# 运行时数据，不要提交
+data/*.db
+data/*.db-*
+data/persona.json
+data/persona.backup.json
+data/browser_profile/
+data/skills/
+data/life/
+data/world_state.json
+data/outbox.jsonl
+data/*.log
+data/*.png
+data/avatars/
+data/video/
+data/screenshots/
+data/audio/
+data/games/
+data/models/
+diary/
+config.toml
+config.local.json
+
+# 发布与工具产物
+release/
+build_cache/
+NapCat/
+_svn_wc/
+*.zip
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 系统
+Thumbs.db
+.DS_Store
